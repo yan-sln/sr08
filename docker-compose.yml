@@ -1,0 +1,65 @@
+name: sr08-collector
+services:
+  # Service qui collecte les données des capteurs et les publie sur MQTT
+  collector:
+    build: .
+    environment:
+      - MQTT_HOST=mosquitto
+      - MQTT_TOPIC=sensors
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    depends_on:
+      - mosquitto
+
+  # Service qui fournit une interface web pour visualiser les données collectées
+  grafana:
+    image: grafana/grafana:13.0-slim
+    ports:
+      - 80:3000
+    volumes:
+      - grafana-storage:/var/lib/grafana
+
+  # Service qui fournit un broker MQTT pour la communication entre les services
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    ports:
+      - 1883:1883
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-log:/mosquitto/log
+
+  # Service qui collecte les données de MQTT et les envoie à InfluxDB
+  telegraf:
+    image: telegraf:latest
+    volumes:
+      - ./telegraf/telegraf.conf:/telegraf/telegraf.conf
+    environment:
+      - TELEGRAF_CONFIG_PATH=/telegraf/telegraf.conf
+    depends_on:
+      - mosquitto
+      - influxdb
+
+  # Base de données InfluxDB pour stocker les données collectées
+  influxdb:
+    image: influxdb:3-core
+    ports:
+      - 8181:8181
+    command:
+      - influxdb3
+      - serve
+      - --node-id=node0
+      - --object-store=file
+      - --data-dir=/var/lib/influxdb3/data
+      - --plugin-dir=/var/lib/influxdb3/plugins
+      - --without-auth
+    volumes:
+      - influxdb-data:/var/lib/influxdb3/data
+      - influxdb-plugins:/var/lib/influxdb3/plugins
+
+volumes:
+  grafana-storage:
+  influxdb-data:
+  influxdb-plugins:
+  mosquitto-data:
+  mosquitto-log:
