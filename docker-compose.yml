@@ -36,6 +36,7 @@ services:
       - ./telegraf/telegraf.conf:/telegraf/telegraf.conf
     environment:
       - TELEGRAF_CONFIG_PATH=/telegraf/telegraf.conf
+      - INFLUX_TOKEN=${INFLUX_TOKEN}
     depends_on:
       - mosquitto
       - influxdb
@@ -52,7 +53,6 @@ services:
       - --object-store=file
       - --data-dir=/var/lib/influxdb3/data
       - --plugin-dir=/var/lib/influxdb3/plugins
-      - --without-auth
     volumes:
       - influxdb-data:/var/lib/influxdb3/data
       - influxdb-plugins:/var/lib/influxdb3/plugins
