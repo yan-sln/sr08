@@ -8,6 +8,7 @@ services:
       - MQTT_TOPIC=sensors
     devices:
       - /dev/ttyUSB0:/dev/ttyUSB0
+    networks: [ingest]
     depends_on:
       - mosquitto
 
@@ -18,18 +19,18 @@ services:
       - 80:3000
     volumes:
       - grafana-storage:/var/lib/grafana
-
-  # Service qui fournit un broker MQTT pour la communication entre les services
+    networks: [storage]
+  
+    # Service qui fournit un broker MQTT pour la communication entre les services
   mosquitto:
     image: eclipse-mosquitto:latest
-    ports:
-      - 1883:1883
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto-data:/mosquitto/data
       - mosquitto-log:/mosquitto/log
-
-  # Service qui collecte les données de MQTT et les envoie à InfluxDB
+    networks: [ingest]
+  
+    # Service qui collecte les données de MQTT et les envoie à InfluxDB
   telegraf:
     image: telegraf:latest
     volumes:
@@ -37,6 +38,7 @@ services:
     environment:
       - TELEGRAF_CONFIG_PATH=/telegraf/telegraf.conf
       - INFLUX_TOKEN=${INFLUX_TOKEN}
+    networks: [ingest,storage]
     depends_on:
       - mosquitto
       - influxdb
@@ -44,8 +46,6 @@ services:
   # Base de données InfluxDB pour stocker les données collectées
   influxdb:
     image: influxdb:3-core
-    ports:
-      - 8181:8181
     command:
       - influxdb3
       - serve
@@ -56,6 +56,7 @@ services:
     volumes:
       - influxdb-data:/var/lib/influxdb3/data
       - influxdb-plugins:/var/lib/influxdb3/plugins
+    networks: [storage]
 
 volumes:
   grafana-storage:
@@ -63,3 +64,7 @@ volumes:
   influxdb-plugins:
   mosquitto-data:
   mosquitto-log:
+
+networks:
+  ingest:
+  storage:

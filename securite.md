@@ -8,25 +8,49 @@
 Docker compose mets les services sur un réseau interne où ils se joignent par leur nom. `ports` sert uniquement à ouvrir un accés **depuis l'exterieur**.
 Or, le docker compose ouvrait les ports de `influxdb` et  `mosquitto `, ce qui n'est pas recommendé, nous ne voulons pas qu'ils soient accessibles depuis l'exterieur. Seul grafana doit avoir un port d'ouvert, afin de consulter le dashboard.
 
+Le port mosquitto étant ouvert + le paramètre `allow_anonymous` à `true`, **toute machine connecté sur le réseau peut accéder aux donnés publié sur mosquitto:**
+
+<ajouter_photo>
+
+Il faut également séparer les réseaux.
+
 ```yaml
+ collector:
+    networks: [ingest]
+ ...
+
   grafana:
     image: grafana/grafana:13.0-slim
     ports:
       - 80:3000 # < On le garde
+    networks: [storage]
  ...
 
   mosquitto:
     image: eclipse-mosquitto:latest
     ports:
       - 1883:1883 # On supprime
+    networks: [ingest]
  ...
+
+  telegraf:
+    networks: [ingest,storage]
+  ...
 
   influxdb:
     image: influxdb:3-core
     ports:
       - 8181:8181 # On supprime
-    command:
+    networks: [storage]
+ ...
+networks:
+  ingest:
+  storage:
 ```
+
+Après modification, il n'est plus possible d'accéder aux informations de mosquitto vu que le port n'est plus ouvert:
+
+<ajouter_photo>
 
 ## InfluxDB
 
