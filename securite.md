@@ -52,6 +52,14 @@ Après modification, il n'est plus possible d'accéder aux informations de mosqu
 
 <ajouter_photo>
 
+### 2. Utiliser des versions fixes des images
+
+Deux images utilisent des tags `latest`, il vaut mieux fixer la version de l'image afin d'être sûr que la stack n'utilise pas une nouvelle version qui contient une vulnérabilité.
+
+Par conséquent, vu qu'on fixe la version de l'image, il faudra également faire des checks régulier si de nouvelles vulnérabilités ont été trouvées sur cette version.
+
+changement de `eclipse-mosquitto:latest` vers `eclipse-mosquitto:2.1.4-alpine`, et`telegraf:latest` vers `telegraf:1.41`
+
 ## InfluxDB
 
 InfluxDB est actuellement lancé sans authenticication
