@@ -3,7 +3,7 @@
 
 ## Docker Compose
 
-### Suppression des ports ouverts
+### 1. Suppression des ports ouverts
 
 Docker compose mets les services sur un réseau interne où ils se joignent par leur nom. `ports` sert uniquement à ouvrir un accés **depuis l'exterieur**.
 Or, le docker compose ouvrait les ports de `influxdb` et  `mosquitto `, ce qui n'est pas recommendé, nous ne voulons pas qu'ils soient accessibles depuis l'exterieur. Seul grafana doit avoir un port d'ouvert, afin de consulter le dashboard.
@@ -237,3 +237,26 @@ Dans `telegraf/telegraf.conf` ajouter le `username` et `passwd`:
   password = "${MQTT_PASSWORD}"
 ```
 
+## Grafana
+
+Sécurisation de Grafana
+
+### Problème
+
+Le mot de passe admin est toujours celui par défaut. Aucun compte `viewer`.
+
+### Solution
+
+Changement du mot de passe admin, création d'un rôle `viewer` et `editor` avec les permissions correspondantes.
+
+Passage en Https via **Tailscale**:
+
+Dans le `docker-compose.yml` dans le service `grafana` remplacer `80:3000` par `127.0.0.1:3000:3000`
+
+puis
+
+```
+$ sudo tailscale serve --bg 3000
+```
+
+Grafana sera en HTTPS, mais **uniquement** via Tailscale. (pour l'instant je l'ai laissé comme avant)
