@@ -120,3 +120,120 @@ Ajout dans le `telegraph.conf`
 * Custom HTTP Headers
     * Header: Authorization
     * Value: Bearer api_v3xxxxxxx
+
+## Mosquitto
+
+Configuration de l'authentification au topic.
+
+### Problème
+
+Actuellement, aucune authentification est demandée, tout utilisateur peut écouter les données:
+
+<mettre image>
+
+De plus Collector est censé uniquement pouvoir publier et telegraf souscrire, ici, aucune vérification n'est faite. Un attaquant qui obient le user collector pourra s'en servir pour lire les données
+
+### Solution 
+
+Ajout de mot de passe + d'un ACL pour le contrôle d'authorisation
+
+#### 1. Création des mots de passe
+
+Création d'un mot de passe pour `collector` et `telegraf`, ajout dans l' `.env`:
+
+```
+MQTT_COLLECTOR_PASSWORD=XXXX
+MQTT_TELEGRAF_PASSWORD=XXXX
+```
+
+#### 2. Les enregistre dans mosquitto
+
+Mosquitto utilise un système de fichier avec le hash du password afin de le conserver [lien](https://mosquitto.org/documentation/authentication-methods/)
+
+```
+$ sudo docker run --rm -v "$PWD/mosquitto:/work" eclipse-mosquitto:latest mosquitto_passwd -b -c /work/passwd collector "$MQTT_COLLECTOR_PASSWORD"
+$ sudo docker run --rm -v "$PWD/mosquitto:/work" eclipse-mosquitto:latest mosquitto_passwd -b /work/passwd telegraf "$MQTT_TELEGRAF_PASSWORD"
+$ sudo chown 1883:1883 mosquitto/passwd
+$ sudo chmod 600 mosquitto/passwd
+```
+
+
+#### 3. Création d'un fichier ACL
+
+Création d'un fichier `mosquitto/acl`, [lien](https://mosquitto.org/documentation/plugins/acl-file/):
+
+```
+user collector
+topic write sensors/#
+
+user telegraf
+topic read sensors/#
+```
+L'utilisateur collecteur peut uniquement publishe et telegraf peut uniquement lire.
+
+#### 4. Ajout dans le Docker compose
+
+On lit les volumes et les mots de passe dans le `docker-compose.yml`:
+
+```yaml
+  collector:
+    build: .
+    environment:
+      - ...
+      - MQTT_USER=collector
+      - MQTT_PASSWORD=${MQTT_COLLECTOR_PASSWORD} # Ajout du mot de passe collector
+  ...
+
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    volumes:
+      - ...
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro # Ajout du fichier passwd
+      - ./mosquitto/acl:/mosquitto/config/acl:ro # Ajout du fichier acl
+  ...
+
+  telegraf:
+    image: telegraf:latest
+    volumes:
+      - ./telegraf/telegraf.conf:/telegraf/telegraf.conf
+    environment:
+      - 
+      - MQTT_PASSWORD=${MQTT_TELEGRAF_PASSWORD} # Ajout du mot de passe telegraf
+    ...
+```
+
+#### 5. Modifier le fichier de config Mosquitto
+
+Dans le fichier `mosquitto/mosquitto.conf`, mettre le `allow_anonymous` à `false`, et inclure le chemin du fichier passwd et acl.
+
+```
+allow_anonymous false
+
+...
+acl_file /mosquitto/config/acl
+password_file /mosquitto/config/passwd
+```
+
+#### 6. Changer la méthode de connexion dans `collector.py`
+
+Dans le fichier `collector.py` changer la méthode de connexion pour y ajouter un utilisateur et mot de passe:
+
+```py
+  mqttc = paho.Client() #ligne 123
+  mqttc.username_pw_set(os.environ["MQTT_USER"], os.environ["MQTT_PASSWORD"])
+  mqttc.connect(mqtt_host, mqtt_port)
+```
+
+#### 7. Changer la méthode de connexion pour telegraf
+
+Dans `telegraf/telegraf.conf` ajouter le `username` et `passwd`:
+
+```conf
+[[inputs.mqtt_consumer]]
+  servers = ["tcp://mosquitto:1883"]
+  topics = ["sensors/#"]
+  data_format = "influx"
+  username = "telegraf"
+  password = "${MQTT_PASSWORD}"
+```
+

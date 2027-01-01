@@ -5,7 +5,9 @@ services:
     build: .
     environment:
       - MQTT_HOST=mosquitto
+      - MQTT_USER=collector
       - MQTT_TOPIC=sensors
+      - MQTT_PASSWORD=${MQTT_COLLECTOR_PASSWORD}
     devices:
       - /dev/ttyUSB0:/dev/ttyUSB0
     networks: [ingest]
@@ -20,17 +22,18 @@ services:
     volumes:
       - grafana-storage:/var/lib/grafana
     networks: [storage]
-  
-    # Service qui fournit un broker MQTT pour la communication entre les services
+
+  # Service qui fournit un broker MQTT pour la communication entre les services
   mosquitto:
     image: eclipse-mosquitto:latest
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
       - mosquitto-data:/mosquitto/data
       - mosquitto-log:/mosquitto/log
     networks: [ingest]
-  
-    # Service qui collecte les données de MQTT et les envoie à InfluxDB
+  # Service qui collecte les données de MQTT et les envoie à InfluxDB
   telegraf:
     image: telegraf:latest
     volumes:
@@ -38,6 +41,7 @@ services:
     environment:
       - TELEGRAF_CONFIG_PATH=/telegraf/telegraf.conf
       - INFLUX_TOKEN=${INFLUX_TOKEN}
+      - MQTT_PASSWORD=${MQTT_TELEGRAF_PASSWORD}
     networks: [ingest,storage]
     depends_on:
       - mosquitto

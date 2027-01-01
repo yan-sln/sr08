@@ -121,6 +121,7 @@ def main():
         raise ValueError("Les variables environnement 'MQTT_HOST' et 'MQTT_TOPIC' doivent être définies")
 
     mqttc = paho.Client()
+    mqttc.username_pw_set(os.environ["MQTT_USER"], os.environ["MQTT_PASSWORD"])
     mqttc.connect(mqtt_host, mqtt_port)
 
     nouveau = not os.path.exists(args.csv) or os.path.getsize(args.csv) == 0
